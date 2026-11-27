@@ -1,48 +1,94 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { trackWhatsAppClick } from "../lib/analytics.ts";
+import { getPagePath, inferMaterial } from "../lib/analytics.ts";
 import {
-  ga4MeasurementId,
+  discardLegacyRfqConversions,
+  getLastRfqConversionDebugResult,
   getRfqThankYouPath,
-  parseRfqConversionDebugResult,
-  parsePendingRfqConversion,
   queuePendingRfqConversion,
   rfqConversion,
   storePendingRfqConversion
 } from "../lib/google-ads.ts";
 
-class MemoryStorage {
-  private values = new Map<string, string>();
+const legacyKeys = [
+  "apex-rfq-conversion-pending",
+  "apex-rfq-conversion-sent",
+  "apex-rfq-conversion-last-result"
+];
+const attributionKey = "apex-marketing-attribution";
+const conversionInput = {
+  apiSucceeded: true,
+  material: "PEEK Rod",
+  sourcePage: "/products/peek-rod?tracking_debug=1",
+  eventId: "synthetic-rfq-event"
+};
 
-  getItem(key: string) {
-    return this.values.get(key) ?? null;
+class StorageProbe {
+  values = new Map<string, string>();
+  removed: string[] = [];
+  reads = 0;
+  writes = 0;
+  private readonly failingRemoveKey?: string;
+
+  constructor(failingRemoveKey?: string) {
+    this.failingRemoveKey = failingRemoveKey;
   }
 
-  setItem(key: string, value: string) {
-    this.values.set(key, value);
+  getItem() {
+    this.reads += 1;
+    throw new Error("Tracking storage was read while paused");
+  }
+
+  setItem() {
+    this.writes += 1;
+    throw new Error("Tracking storage was written while paused");
   }
 
   removeItem(key: string) {
+    this.removed.push(key);
+    if (key === this.failingRemoveKey) {
+      throw new Error("Storage removal denied");
+    }
     this.values.delete(key);
   }
 }
 
-function createReadyTrackingWindow() {
-  const dataLayer: unknown[] = [];
-  return {
-    __APEX_GA4_MEASUREMENT_ID__: ga4MeasurementId,
-    dataLayer,
-    location: { search: "" },
-    gtag(...args: unknown[]) {
-      dataLayer.push(args);
-    }
-  };
+function seedLegacyRecords(storage: StorageProbe) {
+  storage.values.set(
+    rfqConversion.storageKey,
+    JSON.stringify({
+      pending: true,
+      material: conversionInput.material,
+      sourcePage: conversionInput.sourcePage,
+      submittedAt: "2026-11-25T00:00:00Z",
+      eventId: conversionInput.eventId
+    })
+  );
+  storage.values.set(rfqConversion.sentStorageKey, "synthetic-sent-event");
+  storage.values.set(rfqConversion.lastResultStorageKey, "{malformed");
+  storage.values.set(attributionKey, "unrelated-first-party-attribution");
 }
 
-function getEventCommands(dataLayer: unknown[]) {
-  return dataLayer
-    .filter((entry): entry is unknown[] => Array.isArray(entry))
-    .filter((entry) => entry[0] === "event");
+async function withTrackingWindow(
+  globals: Record<string, PropertyDescriptor>,
+  run: () => void | Promise<void>
+) {
+  const original = new Map<string, PropertyDescriptor | undefined>();
+  try {
+    for (const [key, descriptor] of Object.entries(globals)) {
+      original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+      Object.defineProperty(globalThis, key, { configurable: true, ...descriptor });
+    }
+    await run();
+  } finally {
+    for (const [key, descriptor] of original) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, key, descriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  }
 }
 
 test("debug query parameters are preserved on the thank-you redirect", () => {
@@ -58,228 +104,119 @@ test("debug query parameters are preserved on the thank-you redirect", () => {
   assert.equal(getRfqThankYouPath(""), "/thank-you");
 });
 
-test("empty, validation-failed, and API-failed submissions create no pending conversion", () => {
-  const storage = new MemoryStorage();
-
-  const emptyResult = storePendingRfqConversion({
-    apiSucceeded: false,
-    material: "",
-    sourcePage: "/materials/uhmwpe",
-    storage
-  });
-  const apiFailureResult = storePendingRfqConversion({
-    apiSucceeded: false,
-    material: "UHMWPE",
-    sourcePage: "/materials/uhmwpe",
-    storage
-  });
-
-  assert.equal(emptyResult, null);
-  assert.equal(apiFailureResult, null);
-  assert.equal(storage.getItem(rfqConversion.storageKey), null);
-});
-
-test("successful RFQ queues one GA4 lead and one Ads conversion despite duplicate mounts", async () => {
-  const storage = new MemoryStorage();
-  const targetWindow = createReadyTrackingWindow();
-  const eventId = "rfq-test-event-1";
-
-  const pending = storePendingRfqConversion({
-    apiSucceeded: true,
-    material: "UHMWPE",
-    sourcePage: "/materials/uhmwpe?tracking_debug=1",
-    eventId,
-    storage
-  });
-
-  assert.ok(pending);
-  assert.deepEqual(
-    Object.keys(pending).sort(),
-    ["eventId", "material", "pending", "sourcePage", "submittedAt"].sort()
-  );
-  assert.equal(parsePendingRfqConversion(storage.getItem(rfqConversion.storageKey))?.eventId, eventId);
-
-  const results = await Promise.all([
-    queuePendingRfqConversion({ targetWindow, storage, debug: true }),
-    queuePendingRfqConversion({ targetWindow, storage, debug: true })
-  ]);
-
-  assert.equal(results.filter((result) => result.status === "queued").length, 1);
-  assert.equal(results.filter((result) => result.status === "in_flight").length, 1);
-
-  const events = getEventCommands(targetWindow.dataLayer);
-  const ga4Events = events.filter((entry) => entry[1] === "generate_lead");
-  const adsEvents = events.filter((entry) => entry[1] === "conversion");
-  assert.equal(ga4Events.length, 1);
-  assert.equal(adsEvents.length, 1);
-
-  assert.deepEqual(ga4Events[0][2], {
-    send_to: "G-VZJTKBPCXW",
-    material: "UHMWPE",
-    source_page: "/materials/uhmwpe?tracking_debug=1",
-    page_path: "/materials/uhmwpe?tracking_debug=1",
-    transport_type: "beacon",
-    event_id: eventId,
-    debug_mode: true
-  });
-  assert.deepEqual(adsEvents[0][2], {
-    send_to: "AW-10303746203/v61BC1mptAcE0uB9JdE",
-    transaction_id: eventId,
-    event_id: eventId
-  });
-  assert.equal(JSON.stringify(events).includes("AW-18303746283"), false);
-  assert.equal(storage.getItem(rfqConversion.storageKey), null);
-  assert.equal(storage.getItem(rfqConversion.sentStorageKey), eventId);
-
-  const debugResult = parseRfqConversionDebugResult(
-    storage.getItem(rfqConversion.lastResultStorageKey)
-  );
-  assert.deepEqual(debugResult, {
-    status: "queued",
-    eventId,
-    recordedAt: debugResult?.recordedAt,
-    ga4Queued: true,
-    adsQueued: true,
-    pendingRemoved: true
-  });
-  assert.ok(Number.isFinite(Date.parse(debugResult?.recordedAt || "")));
-
-  const debugResultKeys = Object.keys(debugResult || {}).sort();
-  assert.deepEqual(
-    debugResultKeys,
-    [
-      "status",
-      "eventId",
-      "recordedAt",
-      "ga4Queued",
-      "adsQueued",
-      "pendingRemoved"
-    ].sort()
-  );
-
-  const eventPayload = JSON.stringify(events).toLowerCase();
-  for (const forbiddenField of ["email", "phone", "message", "drawing", "file_name"]) {
-    assert.equal(eventPayload.includes(forbiddenField), false);
-  }
-
-  const debugPayload = storage
-    .getItem(rfqConversion.lastResultStorageKey)
-    ?.toLowerCase() || "";
-  for (const forbiddenValue of [
-    "name",
-    "email",
-    "phone",
-    "message",
-    "drawing",
-    "filename",
-    "projectdescription"
-  ]) {
-    assert.equal(debugPayload.includes(forbiddenValue), false);
-  }
-
-  const eventCountBeforeRefresh = events.length;
-  const refreshResult = await queuePendingRfqConversion({
-    targetWindow: createReadyTrackingWindow(),
-    storage
-  });
-  assert.equal(refreshResult.status, "no_pending");
-  assert.equal(getEventCommands(targetWindow.dataLayer).length, eventCountBeforeRefresh);
-});
-
-test("normal mode does not write a tracking debug result", async () => {
-  const storage = new MemoryStorage();
-  const targetWindow = createReadyTrackingWindow();
-
-  storePendingRfqConversion({
-    apiSucceeded: true,
-    material: "UHMWPE",
-    sourcePage: "/materials/uhmwpe",
-    eventId: "rfq-normal-mode",
-    storage
-  });
-
-  const result = await queuePendingRfqConversion({
-    targetWindow,
-    storage,
-    debug: false
-  });
-
-  assert.equal(result.status, "queued");
-  assert.equal(storage.getItem(rfqConversion.lastResultStorageKey), null);
-});
-
-test("direct thank-you access queues no events", async () => {
-  const storage = new MemoryStorage();
-  const targetWindow = createReadyTrackingWindow();
-
-  const result = await queuePendingRfqConversion({ targetWindow, storage });
-
-  assert.equal(result.status, "no_pending");
-  assert.equal(getEventCommands(targetWindow.dataLayer).length, 0);
-});
-
-test("gtag timeout preserves the pending marker and sends no event", async () => {
-  const storage = new MemoryStorage();
-  storePendingRfqConversion({
-    apiSucceeded: true,
-    material: "UHMWPE",
-    sourcePage: "/materials/uhmwpe",
-    eventId: "rfq-timeout-test",
-    storage
-  });
-  const targetWindow = { dataLayer: [] as unknown[], location: { search: "" } };
-
-  const result = await queuePendingRfqConversion({
-    targetWindow,
-    storage,
-    maxWaitMs: 2,
-    retryIntervalMs: 1,
-    debug: true
-  });
-
-  assert.equal(result.status, "gtag_timeout");
-  assert.notEqual(storage.getItem(rfqConversion.storageKey), null);
-  assert.equal(targetWindow.dataLayer.length, 0);
-  assert.deepEqual(
-    parseRfqConversionDebugResult(
-      storage.getItem(rfqConversion.lastResultStorageKey)
-    )?.status,
-    "gtag_timeout"
-  );
-});
-
-test("WhatsApp click queues one GA4 event and no RFQ conversion", () => {
-  const targetWindow = createReadyTrackingWindow();
-  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: targetWindow
-  });
-
-  try {
-    trackWhatsAppClick({
-      pathname: "/materials/uhmwpe",
-      location: "header_desktop",
-      material: "UHMWPE"
-    });
-  } finally {
-    if (originalWindow) {
-      Object.defineProperty(globalThis, "window", originalWindow);
-    } else {
-      delete (globalThis as { window?: unknown }).window;
+test("RFQ source page and material inference keep their original behavior", async () => {
+  await withTrackingWindow({
+    window: {
+      value: {
+        location: {
+          pathname: "/products/peek-rod",
+          search: "?utm_source=google"
+        }
+      }
     }
-  }
-
-  const events = getEventCommands(targetWindow.dataLayer);
-  assert.equal(events.length, 1);
-  assert.equal(events[0][1], "whatsapp_click");
-  assert.deepEqual(events[0][2], {
-    page_path: "/materials/uhmwpe",
-    location: "header_desktop",
-    material: "UHMWPE",
-    transport_type: "beacon",
-    send_to: "G-VZJTKBPCXW"
+  }, () => {
+    assert.equal(getPagePath(), "/products/peek-rod?utm_source=google");
+    assert.equal(getPagePath("/request-a-quote"), "/request-a-quote");
+    assert.equal(inferMaterial(getPagePath()), "PEEK Rod");
+    assert.equal(inferMaterial("/unmatched"), "not_specified");
   });
-  assert.equal(JSON.stringify(events).includes("AW-10303746203"), false);
-  assert.equal(JSON.stringify(events).includes("AW-18303746283"), false);
+});
+
+test("successful and rejected RFQ responses create no conversion record", () => {
+  const storage = new StorageProbe();
+  for (const input of [
+    { ...conversionInput, apiSucceeded: false, material: "" },
+    { ...conversionInput, apiSucceeded: false },
+    conversionInput
+  ]) {
+    assert.equal(storePendingRfqConversion({ ...input, storage }), null);
+    assert.equal(storage.values.has(rfqConversion.storageKey), false);
+  }
+  assert.equal(storage.reads, 0);
+  assert.equal(storage.writes, 0);
+});
+
+test("old pending, sent and debug records are discarded without reading their contents", () => {
+  const storage = new StorageProbe();
+  seedLegacyRecords(storage);
+
+  discardLegacyRfqConversions(storage);
+  assert.deepEqual(storage.removed, legacyKeys);
+  assert.deepEqual([...storage.values], [[attributionKey, "unrelated-first-party-attribution"]]);
+  assert.equal(storage.reads, 0);
+  assert.equal(storage.writes, 0);
+});
+
+test("stale pending records never enqueue GA4 or Ads across duplicate mounts", async () => {
+  const storage = new StorageProbe();
+  seedLegacyRecords(storage);
+  const dataLayer: unknown[] = [];
+  let gtagCalls = 0;
+  const targetWindow = {
+    gtag() { gtagCalls += 1; },
+    dataLayer
+  };
+
+  await withTrackingWindow({ window: { value: targetWindow } }, async () => {
+    const results = await Promise.all([
+      queuePendingRfqConversion({ storage }),
+      queuePendingRfqConversion({ storage }),
+      queuePendingRfqConversion({ storage })
+    ]);
+    assert.deepEqual(results, Array.from({ length: 3 }, () => ({ status: "no_pending" })));
+    assert.equal(getLastRfqConversionDebugResult(), null);
+  });
+
+  assert.equal(gtagCalls, 0);
+  assert.deepEqual(dataLayer, []);
+  assert.equal(storage.values.has(rfqConversion.storageKey), false);
+  assert.equal(storage.reads, 0);
+  assert.equal(storage.writes, 0);
+});
+
+test("direct thank-you access creates no Google fallback", async () => {
+  const storage = new StorageProbe();
+  const targetWindow = {};
+  await withTrackingWindow({ window: { value: targetWindow } }, async () => {
+    assert.deepEqual(
+      await queuePendingRfqConversion({ storage }),
+      { status: "no_pending" }
+    );
+  });
+  assert.equal("gtag" in targetWindow, false);
+  assert.equal("dataLayer" in targetWindow, false);
+  assert.equal(storage.values.size, 0);
+});
+
+test("failing to clear one old key does not restore queueing or stop other removals", async () => {
+  const storage = new StorageProbe(rfqConversion.storageKey);
+  seedLegacyRecords(storage);
+  const oldPending = storage.values.get(rfqConversion.storageKey);
+
+  assert.deepEqual(await queuePendingRfqConversion({ storage }), { status: "no_pending" });
+  assert.deepEqual(storage.removed, legacyKeys);
+  assert.equal(storage.values.get(rfqConversion.storageKey), oldPending);
+  assert.equal(storage.values.has(rfqConversion.sentStorageKey), false);
+  assert.equal(storage.values.has(rfqConversion.lastResultStorageKey), false);
+  assert.equal(storage.reads, 0);
+  assert.equal(storage.writes, 0);
+});
+
+test("denied sessionStorage access does not break cleanup or RFQ success", async () => {
+  const denyingDescriptor = {
+    get() { throw new Error("sessionStorage unavailable"); }
+  };
+  const browserWindow = Object.defineProperty({}, "sessionStorage", denyingDescriptor);
+
+  await withTrackingWindow({
+    window: { value: browserWindow },
+    sessionStorage: denyingDescriptor
+  }, async () => {
+    assert.doesNotThrow(() => discardLegacyRfqConversions());
+    assert.equal(storePendingRfqConversion(conversionInput), null);
+    assert.deepEqual(await queuePendingRfqConversion(), { status: "no_pending" });
+    assert.equal(getLastRfqConversionDebugResult(), null);
+  });
+  assert.equal("gtag" in browserWindow, false);
+  assert.equal("dataLayer" in browserWindow, false);
 });
