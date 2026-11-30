@@ -1,202 +1,198 @@
 import type { ProductImageLibrary } from "@/lib/product-images";
-import type { ProductSEOPageData, SEOImage } from "@/lib/seo-page-types";
+import type { ProductSEOPageData } from "@/lib/seo-page-types";
 
-function image(src: string, alt: string): SEOImage {
-  return {
-    src,
-    alt,
-    width: 1200,
-    height: 900
-  };
-}
+// Keep each reviewed image and its description together, independent of Blob list order.
+const reviewedImages = {
+  hero: {
+    src: "https://gzsev9bufcsq0twb.public.blob.vercel-storage.com/admin-images/1782134600318-peek-rod-1-0UJzW7RMBl7XOlyKOm3tEO6TgwGzrU.webp",
+    alt: "Cream-coloured and black rods arranged beside rectangular sheets"
+  },
+  overview: {
+    src: "https://gzsev9bufcsq0twb.public.blob.vercel-storage.com/admin-images/1782134620767-peek-rod-4-k00hKpOtEZscx8edQpKhFPEfg8N8Tf.webp",
+    alt: "Cream-coloured round rods in several diameters resting on a rectangular plate"
+  },
+  machining: {
+    src: "https://gzsev9bufcsq0twb.public.blob.vercel-storage.com/admin-images/1782134507708-peek-cnc%E5%9B%BE1-Pyau8a8ctGrTZGK56cMHYPmmNUcZkK.webp",
+    alt: "Cream-coloured rectangular component with holes, recesses and raised features"
+  }
+} as const;
 
 export function createPeekRodSEOPageData(
-  images: ProductImageLibrary
+  _images: ProductImageLibrary
 ): ProductSEOPageData {
-  const rodImages = images.PEEK.rod.length
-    ? images.PEEK.rod
-    : [images.PEEK.hero];
-  const cncImages = images.PEEK.cnc.length
-    ? images.PEEK.cnc
-    : [images.PEEK.hero];
-
   return {
-    productName: "PEEK Rod",
-    slug: "/products/peek-rod",
-    eyebrow: "PEEK stock shapes and machined components",
-    heroTitle: "PEEK Rod Supplier for Industrial Applications",
-    introduction:
-      "Apex PolyWorks supplies high-performance PEEK rods for precision industrial applications, with custom lengths and CNC machining support available worldwide.",
-    heroHighlights: [
-      "PEEK rod supply",
-      "Custom lengths reviewed",
-      "CNC machining support",
-      "Worldwide industrial supply"
+  productName: "PEEK Rod",
+  slug: "/products/peek-rod",
+  eyebrow: "PEEK rod material supply",
+  heroTitle: "PEEK Rod Supplier",
+  introduction: "Apex PolyWorks supplies PEEK rods to businesses, factories and individual buyers. Send your required grade, diameter, length, quantity and delivery location for a quotation. Available specifications, stock and supply terms are reviewed for each request. If you also need cutting or CNC machining, include those requirements for a separate feasibility review.",
+  heroHighlights: [
+    "PEEK rod material supply",
+    "Grade and dimension requirements",
+    "Quantity and delivery review",
+    "Optional cutting and machining enquiries"
+  ],
+  heroImage: {
+    ...reviewedImages.hero,
+    width: 1200,
+    height: 900
+  },
+  overview: {
+    whatIs: "PEEK rod is a solid round stock form of polyether ether ketone, an engineering thermoplastic. The appropriate grade depends on the intended use and operating conditions. Identify your required material and dimensions, and include any performance or documentation requirements when requesting a quote.",
+    selectionReasons: [
+      "Material: Specify the grade, brand or manufacturer designation and colour, if required. If the grade is undecided, describe the application.",
+      "Dimensions: Provide the diameter and length, with units and quantity for each size. Include any required dimensional tolerances.",
+      "Delivery: State the delivery location and requested delivery date.",
+      "Documents: List any material documentation or traceability requirements.",
+      "Additional processing: Describe cutting or CNC machining requirements separately. A drawing is not required for a standard rod enquiry with clearly stated specifications; provide one where needed to define processing details."
     ],
-    heroImage: image(
-      rodImages[0],
-      "Natural PEEK rods supplied for precision industrial applications"
-    ),
-    overview: {
-      whatIs:
-        "PEEK rod is a solid stock form of polyether ether ketone, a high-performance engineering plastic used to produce precision components for demanding industrial environments. Customers choose rod stock for turned and milled parts where the selected grade must support the application's thermal, chemical, wear, electrical, or dimensional requirements.",
-      selectionReasons: [
-        "Suitable for drawing-based turned and milled component production.",
-        "Available for applications where standard plastics may not provide the required performance.",
-        "Supports prototype, replacement-part, and repeat-production purchasing requirements.",
-        "Can be reviewed by grade, quantity, machining scope, and end-use environment."
-      ],
-      image: image(
-        rodImages[1] ?? rodImages[0],
-        "PEEK plastic rod stock for CNC turning and industrial component production"
-      )
-    },
-    supplyOptions: [
-      {
-        title: "Standard PEEK Rod Supply",
-        description:
-          "PEEK rod stock supplied according to requested grade, quantity, application, and documentation requirements."
-      },
-      {
-        title: "Cut-to-Length Service",
-        description:
-          "Cut lengths can be reviewed to support machining preparation, prototype work, maintenance requirements, and production planning."
-      },
-      {
-        title: "Custom Machined PEEK Components",
-        description:
-          "Drawing-based turning and milling support for bushings, sleeves, spacers, seals, and other custom PEEK components."
-      }
-    ],
-    properties: [
-      {
-        title: "High Temperature Performance",
-        description:
-          "PEEK rod is considered for components exposed to elevated operating temperatures. Grade and service conditions should be reviewed for each project."
-      },
-      {
-        title: "Chemical Resistance",
-        description:
-          "PEEK can support demanding chemical environments, subject to verification against the actual media, concentration, temperature, and exposure cycle."
-      },
-      {
-        title: "Wear Resistance",
-        description:
-          "Selected PEEK grades can support sliding and wear components when load, speed, mating surface, and lubrication conditions are understood."
-      },
-      {
-        title: "Dimensional Stability",
-        description:
-          "PEEK rod is used for precision components where geometry, machining sequence, wall thickness, and operating conditions require careful review."
-      },
-      {
-        title: "Electrical Insulation",
-        description:
-          "Unfilled and application-specific PEEK grades are used for insulating components in electrical and semiconductor equipment."
-      }
-    ],
-    applications: [
-      {
-        title: "Semiconductor Equipment",
-        description:
-          "Machined handling, insulation, fluid-control, and equipment components for demanding process environments."
-      },
-      {
-        title: "Medical Equipment",
-        description:
-          "Precision equipment parts, fixtures, and components produced to project-specific material and documentation requirements."
-      },
-      {
-        title: "Automation Systems",
-        description:
-          "Bushings, guides, spacers, rollers, and wear components for automated industrial equipment."
-      },
-      {
-        title: "Electrical Components",
-        description:
-          "Insulators, supports, connectors, and machined parts where electrical behavior is part of the material review."
-      },
-      {
-        title: "Precision Machinery",
-        description:
-          "Turned and milled replacement or production components for industrial assemblies and machinery."
-      }
-    ],
-    machiningCapability: {
-      description:
-        "Apex PolyWorks supports drawing-based manufacturing of PEEK components from rod stock. The machining scope is reviewed against geometry, grade, quantity, inspection requirements, and the intended operating environment.",
-      capabilities: [
-        "CNC turning and milling based on customer drawings or CAD files.",
-        "Prototype support for fit, function, and design review before larger orders.",
-        "Custom component production for repeat industrial requirements.",
-        "Machining and inspection planning aligned with project specifications."
-      ],
-      image: image(
-        cncImages[0],
-        "CNC machining of a custom PEEK component from PEEK rod stock"
-      ),
-      href: "/services/cnc-plastic-machining"
-    },
-    relatedLinks: [
-      {
-        title: "PEEK Sheet",
-        description:
-          "Review PEEK sheet supply, cut-to-size options, grades, and machining support.",
-        href: "/products/peek-sheet"
-      },
-      {
-        title: "CNC Machined PEEK Parts",
-        description:
-          "Explore drawing-based CNC machining support for custom PEEK components.",
-        href: "/products/peek-machined-parts"
-      },
-      {
-        title: "PEEK Material Page",
-        description:
-          "Compare PEEK properties, grades, applications, and available product forms.",
-        href: "/materials/peek"
-      }
-    ],
-    faqs: [
-      {
-        question: "What is PEEK rod used for?",
-        answer:
-          "PEEK rod is machined into industrial components such as bushings, sleeves, spacers, seals, insulators, guides, and precision equipment parts. The final use depends on the selected grade and operating conditions."
-      },
-      {
-        question: "Do you supply custom PEEK rods?",
-        answer:
-          "Apex PolyWorks can review custom cut lengths, grade requirements, quantities, and machining needs. Send the required specifications so availability and supply scope can be confirmed."
-      },
-      {
-        question: "Can PEEK rods be CNC machined?",
-        answer:
-          "Yes. PEEK rods can be CNC turned and milled into custom components. Drawings, tolerances, geometry, quantity, and application details help define an appropriate machining and inspection plan."
-      },
-      {
-        question: "What industries use PEEK rods?",
-        answer:
-          "PEEK rods are used in semiconductor equipment, medical equipment, automation systems, electrical assemblies, precision machinery, fluid handling, and other demanding industrial applications."
-      },
-      {
-        question: "What information is needed for a PEEK rod quotation?",
-        answer:
-          "Provide the requested grade, rod diameter, cut length, quantity, delivery location, and any documentation requirements. For machined parts, include a drawing or CAD file with the relevant specifications."
-      },
-      {
-        question: "Do you ship PEEK rods worldwide?",
-        answer:
-          "Yes. Apex PolyWorks supports international industrial customers and can coordinate export packaging and shipment requirements for PEEK rod and custom machined components."
-      }
-    ],
-    quoteCta: {
-      title: "Request a PEEK Rod Quote",
-      description:
-        "Send your grade, rod requirements, quantity, delivery location, or component drawing for quotation review.",
-      primaryLabel: "Request PEEK Rod Quote",
-      primaryHref: "/request-a-quote?material=PEEK%20Rod",
-      secondaryLabel: "Upload Your Drawing",
-      secondaryHref: "/request-a-quote?material=PEEK%20Rod"
+    image: {
+      ...reviewedImages.overview,
+      width: 1200,
+      height: 900
     }
-  };
+  },
+  supplyOptions: [
+    {
+      title: "PEEK Rod Material",
+      description: "Specify the grade, diameter, length and quantity for each size. Ask about available options if your preferred specification is not available."
+    },
+    {
+      title: "Cut-Length Requirements",
+      description: "For cut lengths, include the required length, piece count and tolerance. Cutting feasibility and the available scope depend on the specific request."
+    },
+    {
+      title: "CNC Machining Requirements",
+      description: "For finished parts, include the geometry, quantity and tolerances, with a drawing or CAD file where needed. Available machining options are reviewed separately from material supply."
+    }
+  ],
+  properties: [
+    {
+      title: "High Temperature Performance",
+      description: "PEEK is used in elevated-temperature applications. Compare the selected grade’s temperature limits with the operating temperature, exposure duration and mechanical load."
+    },
+    {
+      title: "Chemical Resistance",
+      description: "PEEK offers chemical resistance, but compatibility depends on the chemical and service conditions. Check the actual medium, concentration, temperature and exposure duration against grade-specific data."
+    },
+    {
+      title: "Wear Resistance",
+      description: "Selected PEEK grades are used for sliding and wear components. Review grade-specific data against the load, speed, mating surface and lubrication conditions."
+    },
+    {
+      title: "Dimensional Stability",
+      description: "Dimensional behaviour depends on the grade, geometry and operating conditions. Define the required tolerances and review material and processing requirements against them."
+    },
+    {
+      title: "Electrical Insulation",
+      description: "Electrical behaviour varies by grade. Check the exact material data rather than assuming that unfilled and filled grades provide the same insulation properties."
+    }
+  ],
+  applications: [
+    {
+      title: "Semiconductor Equipment",
+      description: "For semiconductor equipment enquiries, specify the grade, process environment and any cleanliness or contamination requirements."
+    },
+    {
+      title: "Medical Equipment",
+      description: "For medical equipment enquiries, identify the intended use and required material documentation. Medical or implant suitability is not established by a general PEEK description."
+    },
+    {
+      title: "Automation Systems",
+      description: "For automation components such as guides or spacers, describe the loads, movement and operating environment."
+    },
+    {
+      title: "Electrical Components",
+      description: "For electrical components, state the required electrical properties and operating conditions when specifying the grade."
+    },
+    {
+      title: "Precision Machinery",
+      description: "For machinery components, provide the material specification, geometry and tolerances, and distinguish rod supply from finished-part requirements."
+    }
+  ],
+  machiningCapability: {
+    description: "If your enquiry includes processing, describe the work separately from the rod material. Feasibility, scope and any inspection requirements depend on the specific project.",
+    capabilities: [
+      "Identify whether you need cut blanks or finished parts.",
+      "Provide dimensions, quantity and required tolerances.",
+      "Add a drawing or CAD file where needed to define the work.",
+      "List any inspection records or other deliverables you require."
+    ],
+    image: {
+      ...reviewedImages.machining,
+      width: 1200,
+      height: 900
+    },
+    href: "/services/cnc-plastic-machining"
+  },
+  relatedLinks: [
+    {
+      title: "PEEK material information",
+      description: "Review general PEEK material information and grade-selection considerations.",
+      href: "/materials/peek"
+    },
+    {
+      title: "Compare plastic rod materials",
+      description: "Explore other plastic rod materials for your requirements.",
+      href: "/products/plastic-rods"
+    },
+    {
+      title: "Cutting enquiry information",
+      description: "Review information for preparing a cutting enquiry. PEEK rod cutting options depend on the specific request.",
+      href: "/services/cut-to-size-plastic"
+    }
+  ],
+  faqs: [
+    {
+      question: "What information do I need for a PEEK rod quote?",
+      answer: "Provide the grade, if known, diameter, length, units, quantity for each size and delivery location. Include any required tolerances, documents and requested delivery date."
+    },
+    {
+      question: "Do I need to upload a drawing?",
+      answer: "Not for a standard rod material enquiry with clearly stated specifications. For cutting or CNC machining, provide a drawing where needed to explain the geometry, dimensions or tolerances."
+    },
+    {
+      question: "Which grades, colours and sizes can I order?",
+      answer: "Send your preferred specification so available options can be checked. Stock and availability vary by request; product descriptions and images are not a current inventory list."
+    },
+    {
+      question: "Can I request cut lengths or CNC-machined parts?",
+      answer: "Include the work you need in your enquiry. Whether it can be offered depends on the material, dimensions, tolerances and quantity. The quotation will define any agreed processing scope."
+    },
+    {
+      question: "What are the minimum order and sample options?",
+      answer: "State the quantity you need and whether you would like a sample. Minimum order requirements, sample availability and any charges depend on the requested material and size."
+    },
+    {
+      question: "What are the lead time and delivery options?",
+      answer: "Include your delivery location and requested date. Available delivery options and lead time depend on material availability, order quantity and any agreed processing, and are provided with the quotation."
+    },
+    {
+      question: "Can you provide material documents?",
+      answer: "Tell us which documents or traceability details you need. We will review what is available for the quoted material. Before ordering, check that the agreed documents cover the relevant grade, manufacturer or batch."
+    }
+  ],
+  quoteCta: {
+    title: "Request a PEEK Rod Quote",
+    description: "Send your grade, diameter, length, quantity and delivery location. Include any documentation requirements and describe additional processing separately. Attach a drawing only where needed to explain your request.",
+    primaryLabel: "Request PEEK Rod Quote",
+    primaryHref: "/request-a-quote?material=PEEK%20Rod",
+    secondaryLabel: "Send Material Requirements",
+    secondaryHref: "/request-a-quote?material=PEEK%20Rod"
+  },
+  sectionCopy: {
+    overviewReasonsTitle: "What to Include in Your PEEK Rod Enquiry",
+    supplyOptionsTitle: "Material Supply and Additional Requirements",
+    supplyOptionsDescription: "Start with the rod material you need, then identify any additional processing. The quotation should specify the available material, agreed scope and applicable supply terms.",
+    applicationsEyebrow: "Application considerations",
+    applicationsDescription: "These examples identify information to include when discussing an application. They are not evidence of completed projects or approval for a particular use.",
+    machiningEyebrow: "Optional processing requirements",
+    machiningTitle: "Describe Your Cutting or CNC Machining Requirements",
+    machiningLinkLabel: "Review CNC machining enquiry information",
+    relatedEyebrow: "Related material information",
+    relatedTitle: "Continue Your Material Review",
+    faqTitle: "PEEK Rod Purchasing Questions",
+    faqDescription: "Practical information for businesses, factories and individual buyers preparing a material enquiry."
+  }
+};
 }

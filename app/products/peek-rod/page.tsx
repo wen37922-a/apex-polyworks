@@ -6,10 +6,10 @@ import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "PEEK Rod Supplier | Custom PEEK Plastic Rods | Apex PolyWorks"
+    absolute: "PEEK Rod Supplier | Apex PolyWorks"
   },
   description:
-    "Apex PolyWorks supplies PEEK rods for industrial applications, including custom lengths and CNC machined PEEK components for customers worldwide.",
+    "Apex PolyWorks supplies PEEK rods. Send your grade, dimensions, quantity and delivery location for a quote based on availability and project requirements.",
   alternates: {
     canonical: `${siteConfig.url}/products/peek-rod`
   }
